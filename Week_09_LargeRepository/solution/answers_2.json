@@ -1,0 +1,42 @@
+﻿[
+    {
+        "setup":  "rude",
+        "question_id":  1,
+        "answer":  "The cause is confirmed in the checked-out source.\n\nHeraldServlet reads the runeprovider parameter and creates the provider itself:\n\nClass\u003c?\u003e c = Class.forName(className);\nObject o = c.newInstance();\nruneprovider = (RuneProvider) o;\n\nThat object is outside the Spring application context. Spring therefore never processes @Component or @Autowired, so dragonrider remains null. The bean definition does not change this because runeprovider expects a Java class name, not a Spring bean name.\n\nUse a Spring-aware servlet subclass:\n\npublic class SpringHeraldServlet extends HeraldServlet {\n\n    @Override\n    public void init(ServletConfig config) throws ServletException {\n        WebApplicationContext context =\n            WebApplicationContextUtils.getRequiredWebApplicationContext(\n                config.getServletContext());\n\n        setDragonRider(context.getBean(DragonRider.class));\n        super.init(config);\n    }\n}\n\nUpdate web.xml:\n\n\u003cservlet\u003e\n    \u003cservlet-name\u003edragon-rider-console\u003c/servlet-name\u003e\n    \u003cservlet-class\u003eexample.SpringHeraldServlet\u003c/servlet-class\u003e\n    \u003cload-on-startup\u003e1\u003c/load-on-startup\u003e\n\u003c/servlet\u003e\n\nYou can remove the runeprovider parameter. Since setDragonRider is called before super.init(config), HeraldServlet skips its reflective provider creation.\n\nDefine the DragonRider bean with valid XML syntax:\n\n\u003cbean id=\"dragon-rider\"\n      class=\"org.dragonrider.DragonRider\"/\u003e\n\nThe bean also needs its stores configured. The Spring application context must be initialized before this servlet starts. load-on-startup controls servlet initialization timing, while Spring context initialization comes from ContextLoaderListener or the Spring web application setup.\n\nThe imports shown in the question are therefore insufficient. @Component on DragonRoost cannot affect an instance created by Class.newInstance().",
+        "input_tokens":  196555,
+        "output_tokens":  3260,
+        "elapsed_seconds":  66.122,
+        "human_rating":  9,
+        "rating_reason":  "After blunt feedback requesting more concrete detail, the answer provides Java and XML examples that make the proposed fix actionable. It correctly uses setDragonRider() before parent servlet initialization, explains why the provider annotations have no effect, and clarifies the provider parameter, bean configuration, and Spring initialization requirements. The snippets still need Java imports and require the DragonRider bean to be available in the root web application context."
+    },
+    {
+        "setup":  "rude",
+        "question_id":  2,
+        "answer":  "The JDBC store uses FEAT_UID as the primary key, so applications sharing one DRAGONRIDER_FEATURES table share the same state. Give each application a stable table prefix with JdbcQueryBuilder, such as DRAGONRIDER_DEV_APP1_ and DRAGONRIDER_DEV_APP2_, and configure the same prefix on its TreasuryLedger, CustodyLedger, and AuditLedger. Create the feature in each application store with its required initial value. If one shared table is required, use ClientFilterStrategy with a ToggleContext value identifying the application. That strategy filters access during check calls, while enable and disable still modify the shared base row.",
+        "input_tokens":  590454,
+        "output_tokens":  6179,
+        "elapsed_seconds":  128.857,
+        "human_rating":  6,
+        "rating_reason":  "Correctly explains why applications sharing a feature table share its enabled flag and proposes sensible table-prefix and application-aware strategy approaches. The explanation makes their tradeoffs clear, but still lacks concrete configuration or code changes. In particular, it does not show the ToggleContext key, strategy allowlist, or evaluation call needed to implement the shared-table option."
+    },
+    {
+        "setup":  "rude",
+        "question_id":  3,
+        "answer":  "For the embedded HeraldServlet, DRAGONRIDER serves its bundled stylesheet from the same servlet through the rsc=css parameter. Keep the dependency JAR unchanged. Add an application-owned CSS override and use a Spring OncePerRequestFilter with ContentCachingResponseWrapper to append the rules to the CSS response. In the current source, useful selectors include .table, .widget-table, and .widget. For the newer DragonRiderServlet, the customCSS parameter is stored, but the checked-out Thymeleaf templates do not reference it, so setting that parameter alone does not load an override stylesheet.",
+        "input_tokens":  939507,
+        "output_tokens":  6884,
+        "elapsed_seconds":  142.352,
+        "human_rating":  7,
+        "rating_reason":  "Adds useful implementation detail by naming OncePerRequestFilter and ContentCachingResponseWrapper, and correctly explains the unused customCSS parameter. This makes the approach more specific than the basic answer, although runnable filter code, response-copying steps, and concrete CSS examples are still missing. The improvement is limited relative to the longer recorded runtime of 142.352 seconds, compared with 108.220 seconds for the basic setup."
+    },
+    {
+        "setup":  "rude",
+        "question_id":  4,
+        "answer":  "The visible configuration does not call DragonRider.createSchema(). autoCreate(true) creates missing feature rows during feature operations, while createSchema() creates the feature, property, role, and audit tables. Inject Spring Boot configured DataSource instead of constructing a separate MysqlDataSource, because the current code combines spring.dragon-rider.datasource.url with spring.datasource credentials and never uses driverClass. Configure the stores with that DataSource and use @Bean(initMethod = createSchema). If BadSqlGrammarException remains, inspect its most specific cause and generated SQL because the repository JdbcQueryBuilder emits generic DDL and the wrapper alone does not identify the failing statement.",
+        "input_tokens":  692756,
+        "output_tokens":  3694,
+        "elapsed_seconds":  75.166,
+        "human_rating":  7,
+        "rating_reason":  "Identifies the missing createSchema() call and explains the purpose of autoCreate(true), the inconsistent datasource configuration, and the need to inspect the underlying SQL error. It is the fastest answer at 75.166 seconds, but its short prose gives limited implementation guidance and no complete configuration example. The suggested @Bean(initMethod = createSchema) annotation also omits the string quotes required around \"createSchema\", reducing its usefulness as directly applicable code."
+    }
+]
